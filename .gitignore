@@ -4,3 +4,6 @@ __pycache__/
 # Planos gerados (dados de pacientes) não devem ir para o repositório
 */output/*
 !*/output/.gitkeep
+
+# Preferências locais da interface do plano alimentar
+Monta_Plano_Alimentar/preferencias.json
