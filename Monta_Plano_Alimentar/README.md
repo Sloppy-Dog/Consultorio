@@ -61,6 +61,14 @@ Há duas janelas. As duas usam o mesmo programa e as mesmas preferências:
 |-----------------------|----------|
 | `Gerar Plano Alimentar (assistente).bat` | **Assistente em 4 passos**: o jeito mais simples de gerar o plano. |
 | `Gerar Plano Alimentar.bat` | **Interface completa**: para editar refeições e opções, e mudar a formatação. |
+| `Gerar Plano Alimentar (assistente - rosé metálico).bat` | Assistente com os **botões em rosé metálico**. |
+| `Gerar Plano Alimentar (interface completa - rosé metálico).bat` | Interface completa com os **botões em rosé metálico**. |
+
+As versões **rosé metálico** são iguais às outras; só muda o fundo dos botões, que
+ganha o degradê rosa metálico das letras e das asas do logotipo do modelo (escuro
+em cima, brilho no meio). Os botões principais (Escolher PDF, Avançar, Gerar) usam
+o degradê mais intenso; os demais, uma versão suave. Pelo terminal, basta
+acrescentar `--metalico` (ex.: `python assistente.py --metalico`).
 
 ### Assistente em passos (interface simplificada)
 
