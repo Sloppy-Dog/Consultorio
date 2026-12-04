@@ -34,6 +34,16 @@ PASSOS = ("Origem", "Destino", "Conferir", "Gerar")
 COR_ATIVA = "#B0476A"
 COR_FEITA = "#1B7F3B"
 COR_INATIVA = "#9A9A9A"
+# Paleta clara (tons quentes, combinando com o rosa do modelo)
+FUNDO = "#FFFCFA"        # fundo das telas: quase branco, levemente quente
+CAMPO = "#FFFFFF"        # campos, listas e caixas de texto
+BORDA = "#E8D6D9"        # contornos suaves
+FAIXA = "#FFEBEB"        # faixa dos passos e títulos das tabelas
+TEXTO = "#3A3A3A"
+DESTAQUE = COR_ATIVA     # botões principais
+DESTAQUE_HOVER = "#963A59"
+SELECAO = "#F7D9E3"      # item selecionado nas listas
+BOTAO = "#FBEFF2"        # botões secundários (Voltar, Remover, Escolher…)
 
 
 class Assistente(tk.Tk):
@@ -59,28 +69,77 @@ class Assistente(tk.Tk):
 
     # ------------------------------------------------------------------ layout
     def _estilo(self) -> None:
+        # O tema "clam" respeita as cores em todos os sistemas (o "vista" do
+        # Windows ignora a cor de fundo de botões e campos).
         st = ttk.Style(self)
-        for tema in ("vista", "clam"):
-            if tema in st.theme_names():
-                st.theme_use(tema)
-                break
-        st.configure("Titulo.TLabel", font=("Segoe UI", 14, "bold"))
+        st.theme_use("clam")
+        self.configure(background=FUNDO)
+        st.configure(".", background=FUNDO, foreground=TEXTO, font=("Segoe UI", 10),
+                     bordercolor=BORDA, lightcolor=FUNDO, darkcolor=FUNDO,
+                     troughcolor="#F3E6E8", focuscolor=SELECAO, selectbackground=SELECAO,
+                     selectforeground=TEXTO)
+        st.configure("Titulo.TLabel", font=("Segoe UI", 14, "bold"), foreground="#5A2A3A")
         st.configure("Texto.TLabel", font=("Segoe UI", 10))
-        st.configure("Dica.TLabel", foreground="#666666")
+        st.configure("Dica.TLabel", foreground="#7A7070")
         st.configure("Aviso.TLabel", foreground="#9A6700")
-        st.configure("Grande.TButton", font=("Segoe UI", 11, "bold"), padding=(18, 10))
+
+        # Botões comuns: rosado bem suave com contorno visível
+        st.configure("TButton", background=BOTAO, bordercolor="#D9BCC4", lightcolor=BOTAO,
+                     darkcolor=BOTAO, foreground="#5A2A3A", padding=(10, 4))
+        st.map("TButton", background=[("disabled", FUNDO), ("active", "#F6DDE4")],
+               lightcolor=[("active", "#F6DDE4")], darkcolor=[("active", "#F6DDE4")],
+               bordercolor=[("disabled", BORDA)], foreground=[("disabled", "#B8AFAF")])
         st.configure("Nav.TButton", padding=(14, 5))
+        # Botões principais (Avançar, Escolher PDF, Gerar): rosa com texto branco
+        for estilo, fonte, pad in (("Grande.TButton", ("Segoe UI", 11, "bold"), (18, 10)),
+                                   ("Avancar.TButton", ("Segoe UI", 10, "bold"), (16, 5))):
+            st.configure(estilo, background=DESTAQUE, foreground="white", bordercolor=DESTAQUE,
+                         lightcolor=DESTAQUE, darkcolor=DESTAQUE, font=fonte, padding=pad)
+            st.map(estilo, background=[("disabled", "#D9B8C3"), ("active", DESTAQUE_HOVER)],
+                   foreground=[("disabled", "white")],
+                   lightcolor=[("active", DESTAQUE_HOVER)], darkcolor=[("active", DESTAQUE_HOVER)])
+
+        st.configure("TEntry", fieldbackground=CAMPO, bordercolor=BORDA, padding=3)
+        st.map("TEntry", bordercolor=[("focus", DESTAQUE)], lightcolor=[("focus", CAMPO)])
+        st.configure("TCombobox", fieldbackground=CAMPO, background=CAMPO, arrowcolor=TEXTO)
+        st.map("TCombobox", fieldbackground=[("readonly", CAMPO)],
+               background=[("readonly", CAMPO)])
+        for w in ("TRadiobutton", "TCheckbutton"):
+            st.configure(w, background=FUNDO, indicatorbackground=CAMPO,
+                         indicatorforeground=DESTAQUE, upperbordercolor=BORDA,
+                         lowerbordercolor=BORDA)
+            st.map(w, background=[("active", FUNDO)],
+                   indicatorbackground=[("pressed", SELECAO), ("selected", CAMPO)])
+        st.configure("Treeview", background=CAMPO, fieldbackground=CAMPO, bordercolor=BORDA,
+                     rowheight=24)
+        st.map("Treeview", background=[("selected", SELECAO)],
+               foreground=[("selected", TEXTO)])
+        st.configure("Treeview.Heading", background=FAIXA, bordercolor=BORDA,
+                     font=("Segoe UI", 10, "bold"), relief="flat")
+        st.map("Treeview.Heading", background=[("active", "#FADDE3")])
+        st.configure("TProgressbar", background=DESTAQUE, bordercolor=BORDA,
+                     lightcolor=DESTAQUE, darkcolor=DESTAQUE)
+        st.configure("TScrollbar", background="#F3E6E8", arrowcolor="#8A7A7E",
+                     bordercolor=BORDA)
+        st.configure("TSeparator", background=BORDA)
+
+    def _caixa(self, widget: tk.Widget) -> None:
+        """Aplica a aparência clara a widgets tk (Listbox, Text)."""
+        widget.configure(background=CAMPO, foreground=TEXTO, relief=tk.FLAT, borderwidth=4,
+                         highlightthickness=1, highlightbackground=BORDA,
+                         highlightcolor=DESTAQUE, selectbackground=SELECAO,
+                         selectforeground=TEXTO)
 
     def _montar(self) -> None:
         # Indicador de passos
-        topo = tk.Frame(self, background="#FFEBEB", padx=16, pady=10)
+        topo = tk.Frame(self, background=FAIXA, padx=16, pady=10)
         topo.pack(fill=tk.X)
         self.rotulos_passo = []
         for i, nome in enumerate(PASSOS):
             if i:
-                tk.Label(topo, text="›", background="#FFEBEB", foreground=COR_INATIVA,
+                tk.Label(topo, text="›", background=FAIXA, foreground=COR_INATIVA,
                          font=("Segoe UI", 13)).pack(side=tk.LEFT, padx=8)
-            lb = tk.Label(topo, text=f"{i + 1}  {nome}", background="#FFEBEB",
+            lb = tk.Label(topo, text=f"{i + 1}  {nome}", background=FAIXA,
                           font=("Segoe UI", 11, "bold"))
             lb.pack(side=tk.LEFT)
             self.rotulos_passo.append(lb)
@@ -92,7 +151,7 @@ class Assistente(tk.Tk):
         self.bt_voltar = ttk.Button(nav, text="‹ Voltar", style="Nav.TButton",
                                     command=lambda: self._ir(self.passo - 1))
         self.bt_voltar.pack(side=tk.LEFT)
-        self.bt_avancar = ttk.Button(nav, text="Avançar ›", style="Nav.TButton",
+        self.bt_avancar = ttk.Button(nav, text="Avançar ›", style="Avancar.TButton",
                                      command=lambda: self._ir(self.passo + 1))
         self.bt_avancar.pack(side=tk.RIGHT)
 
@@ -119,6 +178,7 @@ class Assistente(tk.Tk):
         fr = ttk.Frame(pg)
         fr.pack(fill=tk.BOTH, expand=True, pady=(14, 0))
         self.lst_pdfs = tk.Listbox(fr, height=8, activestyle="none", font=("Segoe UI", 10))
+        self._caixa(self.lst_pdfs)
         self.lst_pdfs.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         lado = ttk.Frame(fr)
         lado.pack(side=tk.LEFT, fill=tk.Y, padx=(8, 0))
@@ -214,6 +274,9 @@ class Assistente(tk.Tk):
         self.barra.pack(fill=tk.X, pady=(12, 6))
         self.txt_log = ScrolledText(pg, height=8, state=tk.DISABLED, font=("Consolas", 9),
                                     wrap=tk.WORD)
+        self._caixa(self.txt_log)
+        self.txt_log.vbar.configure(background="#F3E6E8", troughcolor=FUNDO,
+                                    activebackground="#E8D6D9", relief=tk.FLAT, borderwidth=0)
         self.txt_log.pack(fill=tk.BOTH, expand=True)
         self.txt_log.tag_configure("erro", foreground="#B00020")
         self.txt_log.tag_configure("aviso", foreground="#9A6700")
