@@ -530,9 +530,10 @@ class Assistente(tk.Tk):
 
 
 def main() -> None:
+    args = tema.variante_da_linha_de_comando(sys.argv[1:])  # --metalico: botões rosé metálico
     app = Assistente()
     # PDFs arrastados sobre o .bat já entram na lista
-    app.pdfs += [Path(a) for a in sys.argv[1:] if a.lower().endswith(".pdf") and Path(a).exists()]
+    app.pdfs += [Path(a) for a in args if a.lower().endswith(".pdf") and Path(a).exists()]
     app._atualizar_origem()
     app.mainloop()
 

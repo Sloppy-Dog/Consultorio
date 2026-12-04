@@ -1,3 +1,7 @@
+# Instale com:  pip install -r requirements.txt
+# A interface gráfica usa o Tkinter, que já vem com o instalador oficial do Python.
 pdfplumber>=0.10
 python-docx>=1.1
 docx2pdf>=0.1.8 ; sys_platform == "win32" or sys_platform == "darwin"
+# Windows: gerar o PDF pelo Word em segundo plano, sem travar a janela (pythoncom)
+pywin32>=227 ; sys_platform == "win32"
