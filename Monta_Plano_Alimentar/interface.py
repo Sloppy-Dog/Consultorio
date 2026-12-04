@@ -38,6 +38,7 @@ from tkinter import colorchooser, filedialog, messagebox, ttk
 from tkinter.scrolledtext import ScrolledText
 
 import gerar_plano as gp
+import tema
 from gerar_plano import Formato, Opcao, Plano, Refeicao
 
 ARQ_PREFERENCIAS = gp.BASE_DIR / "preferencias.json"
@@ -131,14 +132,8 @@ class App(tk.Tk):
 
     # ------------------------------------------------------------------ layout
     def _estilo(self) -> None:
-        st = ttk.Style(self)
-        if "vista" in st.theme_names():
-            st.theme_use("vista")
-        elif "clam" in st.theme_names():
-            st.theme_use("clam")
+        st = tema.aplicar(self)  # paleta clara, a mesma do assistente
         st.configure("Titulo.TLabel", font=("Segoe UI", 11, "bold"))
-        st.configure("Dica.TLabel", foreground="#666666")
-        st.configure("Gerar.TButton", font=("Segoe UI", 10, "bold"), padding=(14, 6))
 
     def _montar_tela(self) -> None:
         # --- rodapé: log e botões ---
@@ -147,9 +142,10 @@ class App(tk.Tk):
         self.txt_log = ScrolledText(rod, height=6, state=tk.DISABLED, font=("Consolas", 9),
                                     wrap=tk.WORD)
         self.txt_log.pack(fill=tk.X, side=tk.TOP, pady=(6, 6))
-        self.txt_log.tag_configure("erro", foreground="#B00020")
-        self.txt_log.tag_configure("aviso", foreground="#9A6700")
-        self.txt_log.tag_configure("ok", foreground="#1B7F3B")
+        tema.caixa(self.txt_log)
+        self.txt_log.tag_configure("erro", foreground=tema.ERRO)
+        self.txt_log.tag_configure("aviso", foreground=tema.AVISO)
+        self.txt_log.tag_configure("ok", foreground=tema.SUCESSO)
         botoes = ttk.Frame(rod)
         botoes.pack(fill=tk.X, side=tk.BOTTOM)
         self.lbl_status = ttk.Label(botoes, text="Adicione um PDF do Dietbox para começar.")
@@ -177,6 +173,7 @@ class App(tk.Tk):
             ttk.Button(bt, text=txt, command=cmd, width=8).pack(side=tk.LEFT, fill=tk.X,
                                                                  expand=True, padx=1)
         self.lst_arquivos = tk.Listbox(esq, exportselection=False, activestyle="none", width=30)
+        tema.caixa(self.lst_arquivos)
         self.lst_arquivos.pack(fill=tk.BOTH, expand=True)
         self.lst_arquivos.bind("<<ListboxSelect>>", lambda e: self._selecionar_arquivo())
         ttk.Label(esq, text="✎ = plano editado", style="Dica.TLabel").pack(anchor=tk.W, pady=(2, 0))
@@ -251,6 +248,7 @@ class App(tk.Tk):
         topo_op.pack(fill=tk.X)
         self.lst_opcoes = tk.Listbox(topo_op, height=8, width=16, exportselection=False,
                                      activestyle="none")
+        tema.caixa(self.lst_opcoes)
         self.lst_opcoes.pack(side=tk.LEFT, fill=tk.Y)
         self.lst_opcoes.bind("<<ListboxSelect>>", lambda e: self._selecionar_opcao())
         bo = ttk.Frame(topo_op)
@@ -264,14 +262,16 @@ class App(tk.Tk):
                                  "as demais = substituições.\n\n"
                                  f"Máximo: {gp.MAX_OPCOES} opções.\n"
                                  "Opções vazias são ignoradas."),
-                  style="Dica.TLabel", justify=tk.LEFT, wraplength=200).pack(side=tk.LEFT, padx=8, anchor=tk.N)
+                  style="Dica.TLabel", justify=tk.LEFT, wraplength=150).pack(side=tk.LEFT, padx=8, anchor=tk.N)
 
         ttk.Label(fo, text="Alimentos (um por linha):").pack(anchor=tk.W, pady=(8, 2))
         self.txt_itens = tk.Text(fo, height=10, wrap=tk.WORD, undo=True, font=("Segoe UI", 10))
+        tema.caixa(self.txt_itens)
         self.txt_itens.pack(fill=tk.BOTH, expand=True)
         self.lbl_obs = ttk.Label(fo, text="Obs:")
         self.lbl_obs.pack(anchor=tk.W, pady=(6, 2))
         self.txt_obs = tk.Text(fo, height=3, wrap=tk.WORD, undo=True, font=("Segoe UI", 10))
+        tema.caixa(self.txt_obs)
         self.txt_obs.pack(fill=tk.X)
         for t in (self.txt_itens, self.txt_obs):
             t.bind("<<Modified>>", self._texto_modificado)
@@ -299,7 +299,8 @@ class App(tk.Tk):
         cor = ttk.Frame(aba)
         cor.grid(row=3, column=1, sticky=tk.W, padx=6, pady=(14, 0))
         self.var_cor = tk.StringVar()
-        self.amostra_cor = tk.Label(cor, width=4, relief=tk.SOLID, borderwidth=1)
+        self.amostra_cor = tk.Label(cor, width=4, relief=tk.SOLID, borderwidth=1,
+                                    background="#" + gp.COR_CABECALHO)
         self.amostra_cor.pack(side=tk.LEFT)
         ttk.Entry(cor, textvariable=self.var_cor, width=9).pack(side=tk.LEFT, padx=6)
         ttk.Button(cor, text="Escolher cor…", command=self._escolher_cor).pack(side=tk.LEFT)
@@ -685,7 +686,7 @@ class App(tk.Tk):
         if nome and nome != r.nome:
             r.nome, mudou = nome, True
         valido = bool(RE_HORARIO.match(hora))
-        self.ent_hora.configure(foreground="black" if valido else "#B00020")
+        self.ent_hora.configure(foreground=tema.TEXTO if valido else tema.ERRO)
         if mudou:
             self._marcar_editado()
             self.tree_ref.item(str(self.ref_idx), values=(r.horario, r.nome, len(r.opcoes)))

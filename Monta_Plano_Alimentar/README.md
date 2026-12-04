@@ -53,7 +53,31 @@ pip install -r requirements.txt
 O PDF é gerado pelo **Microsoft Word**. Se o Word não estiver instalado,
 o programa usa o **LibreOffice**, se ele estiver disponível.
 
-## Como usar (interface gráfica — novo na versão 5)
+## Como usar
+
+Há duas janelas. As duas usam o mesmo programa e as mesmas preferências:
+
+| Atalho (duplo clique) | Para quê |
+|-----------------------|----------|
+| `Gerar Plano Alimentar (assistente).bat` | **Assistente em 4 passos**: o jeito mais simples de gerar o plano. |
+| `Gerar Plano Alimentar.bat` | **Interface completa**: para editar refeições e opções, e mudar a formatação. |
+
+### Assistente em passos (interface simplificada)
+
+Botões **Voltar / Avançar** levam por quatro telas:
+
+1. **Origem**: escolher o(s) PDF(s) "Plano alimentar ativo" do Dietbox.
+2. **Destino**: pasta de saída; gerar Word e PDF, somente Word ou somente PDF;
+   abrir a pasta ao terminar. Essas escolhas ficam salvas para a próxima vez.
+3. **Conferir**: paciente e data (podem ser corrigidos), e as refeições com as
+   opções lidas do PDF (clique no ▸ para ver os alimentos), mais os avisos.
+4. **Gerar**: gera os arquivos e oferece **Abrir pasta**, **Abrir PDF** e
+   **Gerar outro plano**.
+
+A formatação (fonte, cor do cabeçalho, "OU" em negrito) e o nome do arquivo
+seguem o que foi definido na interface completa.
+
+## Interface completa (versão 5)
 
 **Duplo clique** em `Gerar Plano Alimentar.bat`. A janela tem três abas:
 
@@ -77,6 +101,8 @@ o programa usa o **LibreOffice**, se ele estiver disponível.
   página — pode ser desligada.
 - **Cor do cabeçalho** (faixas REFEIÇÕES / OPÇÃO n), com seletor de cores.
 - **Destacar "OU" em negrito** (liga/desliga).
+
+As duas janelas usam a mesma paleta clara, definida em `tema.py`.
 
 ### 3. Saída e arquivos
 - Gerar **Word e PDF**, **somente Word** ou **somente PDF**.
