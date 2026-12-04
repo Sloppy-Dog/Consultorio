@@ -1,4 +1,4 @@
-# Monta Plano Alimentar (versão 4)
+# Monta Plano Alimentar (versão 5)
 
 O programa lê o PDF **"Plano alimentar ativo"** exportado do Dietbox e gera
 automaticamente o plano no **modelo Word personalizado**, já com a capa, e
@@ -43,6 +43,7 @@ uma **cópia em PDF**.
 
 1. Instale o Python 3.10 ou mais recente em https://www.python.org
    (marque **"Add Python to PATH"** durante a instalação).
+   O Tkinter (usado pela interface) já vem com o instalador oficial do Python.
 2. Abra o terminal na pasta `Monta_Plano_Alimentar` e rode:
 
 ```bash
@@ -52,11 +53,49 @@ pip install -r requirements.txt
 O PDF é gerado pelo **Microsoft Word**. Se o Word não estiver instalado,
 o programa usa o **LibreOffice**, se ele estiver disponível.
 
-## Como usar
+## Como usar (interface gráfica — novo na versão 5)
 
-- **Duplo clique** em `Gerar Plano Alimentar.bat`. Uma janela abre para
-  você escolher um ou mais PDFs do Dietbox.
-- Ou pelo terminal:
+**Duplo clique** em `Gerar Plano Alimentar.bat`. A janela tem três abas:
+
+### 1. Revisar e editar
+- **+ PDFs… / + Pasta…** adicionam os PDFs do Dietbox à lista (com a pasta, entram
+  os PDFs com "ativo" no nome). Também dá para arrastar PDFs sobre o `.bat`.
+- Ao selecionar um PDF, o plano lido aparece para conferência e edição:
+  - **Paciente** e **Data**;
+  - **Refeições**: mudar horário e nome (a prévia mostra como fica no Word,
+    ex.: `ALMOÇO – 12h30`), subir/descer, incluir ou excluir;
+  - **Opções** de cada refeição: subir/descer, nova, duplicar, excluir, e editar
+    os **alimentos (um por linha)** e a **Obs**. A OPÇÃO 1 é a refeição principal;
+    a Obs dela vira a linha mesclada abaixo de todas as opções.
+- Planos editados ficam marcados com **✎** na lista. **Desfazer edições** lê o PDF
+  de novo. As edições valem só para o plano gerado; o PDF do Dietbox não é alterado.
+- Opções deixadas vazias são ignoradas na hora de gerar.
+
+### 2. Formatação
+- **Tamanho da fonte** das refeições (10 a 16 pt; padrão 14 pt).
+- **Redução automática** da fonte (até 11 pt) quando a refeição não couber numa
+  página — pode ser desligada.
+- **Cor do cabeçalho** (faixas REFEIÇÕES / OPÇÃO n), com seletor de cores.
+- **Destacar "OU" em negrito** (liga/desliga).
+
+### 3. Saída e arquivos
+- Gerar **Word e PDF**, **somente Word** ou **somente PDF**.
+- **Pasta de saída** e **modelo Word** (em branco = padrão).
+- **Nome do arquivo** com `{paciente}` e `{data}`
+  (padrão: `Plano Alimentar - {paciente} - {data}`), com exemplo ao vivo.
+- Ao terminar: **abrir a pasta** e/ou **abrir o PDF** gerado.
+
+As escolhas das abas Formatação e Saída ficam salvas em `preferencias.json`
+(nesta pasta) e são lembradas na próxima vez.
+
+**Gerar plano selecionado** gera o plano em edição; **Gerar todos** gera todos os
+PDFs da lista (cada um com as suas edições). O andamento e os avisos aparecem na
+parte de baixo da janela.
+
+## Modo terminal (sem interface)
+
+`Gerar Plano Alimentar (terminal).bat` mantém o funcionamento antigo: escolhe os
+PDFs e gera direto. Ou pelo terminal:
 
 ```bash
 python gerar_plano.py "Plano alimentar ativo de Fulana.pdf"
@@ -71,8 +110,7 @@ Opções:
 - É possível informar uma **pasta**. Nesse caso, o programa processa todos os PDFs
   da pasta que tenham "ativo" no nome.
 
-Os arquivos são salvos na pasta **`Monta_Plano_Alimentar/output`**, que é aberta
-automaticamente no final, com o nome
+Os arquivos são salvos na pasta **`Monta_Plano_Alimentar/output`**, com o nome
 `Plano Alimentar - <Paciente> - <dd-mm-aaaa>.docx` e `.pdf`.
 
 ## Modelo

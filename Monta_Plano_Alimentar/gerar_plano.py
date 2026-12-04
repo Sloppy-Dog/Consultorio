@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Gerador de Plano Alimentar personalizado - versão 4
+Gerador de Plano Alimentar personalizado - versão 5
 ====================================================
 
 Lê o PDF "Plano alimentar ativo" exportado do Dietbox e gera:
@@ -30,7 +30,12 @@ Regras de conversão:
   - Refeição muito longa para uma página tem a fonte reduzida para 12 pt
     (ou 11 pt), para não ser cortada entre duas páginas.
 
+Versão 5: interface gráfica (interface.py) para revisar/editar o plano antes de
+gerar, escolher a formatação (fonte, redução automática, cor do cabeçalho,
+destaque do "OU") e a saída (Word/PDF, pasta, modelo, nome do arquivo).
+
 Uso:
+  python interface.py                            -> abre a interface gráfica
   python gerar_plano.py                          -> abre janela para escolher o(s) PDF(s)
   python gerar_plano.py "Plano alimentar ativo de Fulana.pdf"
   python gerar_plano.py PASTA_COM_PDFS           -> processa todos os PDFs da pasta
@@ -43,6 +48,7 @@ pasta é aberta automaticamente no final.
 from __future__ import annotations
 
 import argparse
+import copy
 import os
 import re
 import shutil
@@ -62,7 +68,7 @@ BASE_DIR = Path(__file__).resolve().parent
 MODELO_PADRAO = BASE_DIR / "modelo" / "Modelo_Plano_Alimentar.docx"
 SAIDA_PADRAO = BASE_DIR / "output"  # Monta_Plano_Alimentar/output
 
-VERSAO = "4.0"
+VERSAO = "5.0"
 NUM_OPCOES = 4   # opções lado a lado (colunas OPÇÃO 1..4)
 MAX_OPCOES = 8   # as opções 5 a 8 vão num 2º bloco, abaixo das opções 1 a 4
 # Larguras das colunas (em twips), iguais às do modelo original
@@ -75,6 +81,27 @@ TAMANHOS_FONTE = (28, 24, 22)
 ALTURA_UTIL = 7400  # altura (twips) disponível para uma refeição abaixo do cabeçalho
 LARG_CARACTERE = 0.4  # largura média de um caractere, em fração do tamanho da fonte
 _tam_atual = TAM_FONTE  # tamanho usado pela refeição que está sendo montada
+NOME_ARQUIVO_PADRAO = "Plano Alimentar - {paciente} - {data}"
+
+
+@dataclass
+class Formato:
+    """Opções de formatação do Word (editáveis na interface gráfica)."""
+    fonte_max: int = 14             # pt: tamanho normal do texto das refeições
+    reduzir_auto: bool = True       # reduz a fonte de refeições longas (até 11 pt)
+    cor_cabecalho: str = COR_CABECALHO  # hexadecimal, sem "#"
+    destacar_ou: bool = True        # "OU" em negrito
+
+    def tamanhos(self) -> tuple[int, ...]:
+        """Tamanhos (meio-pontos) a tentar, do maior para o menor."""
+        maior = int(self.fonte_max * 2)
+        if not self.reduzir_auto:
+            return (maior,)
+        menores = tuple(t for t in TAMANHOS_FONTE if t < maior)
+        return (maior,) + menores
+
+
+_fmt = Formato()  # formatação em uso durante a montagem do Word
 
 
 # --------------------------------------------------------------------------- #
@@ -201,12 +228,6 @@ def ler_plano_dietbox(caminho: Path) -> Plano:
                 f"As opções excedentes NÃO foram incluídas."
             )
             r.opcoes = r.opcoes[:MAX_OPCOES]
-        r.tamanho_fonte = tamanho_fonte(r)
-        if r.tamanho_fonte != TAM_FONTE:
-            avisos.append(f"'{r.nome}' é longa: fonte reduzida para {r.tamanho_fonte / 2:g} pt "
-                          f"para caber inteira numa página.")
-            if altura_refeicao(r, r.tamanho_fonte) > ALTURA_UTIL:
-                avisos.append(f"'{r.nome}' pode não caber numa única página mesmo assim.")
         for n, o in enumerate(r.opcoes[1:], start=2):
             if o.obs:
                 avisos.append(f"'{r.nome}', opção {n}: observação incluída dentro da célula.")
@@ -232,6 +253,8 @@ def _run(texto: str, negrito: bool = False, tam: int | None = None) -> str:
 
 def _runs_com_ou(texto: str, negrito: bool = False) -> str:
     """Divide o texto destacando a palavra 'OU' em negrito."""
+    if not _fmt.destacar_ou:
+        return _run(texto, negrito)
     partes = re.split(r"\b(OU)\b", texto)
     return "".join(_run(p, negrito or p == "OU") for p in partes if p)
 
@@ -361,16 +384,35 @@ def altura_refeicao(ref: Refeicao, tam: int) -> int:
     return max(altura, titulo)
 
 
-def tamanho_fonte(ref: Refeicao) -> int:
+def tamanho_fonte(ref: Refeicao, fmt: Formato | None = None) -> int:
     """Maior fonte (em meio-pontos) com que a refeição cabe inteira numa página."""
-    for tam in TAMANHOS_FONTE:
+    tamanhos = (fmt or Formato()).tamanhos()
+    for tam in tamanhos:
         if altura_refeicao(ref, tam) <= ALTURA_UTIL:
             return tam
-    return TAMANHOS_FONTE[-1]
+    return tamanhos[-1]
 
 
-def montar_tabela(plano: Plano) -> str:
-    global _tam_atual
+def ajustar_fontes(plano: Plano, fmt: Formato) -> list[str]:
+    """Define o tamanho da fonte de cada refeição e devolve os avisos gerados."""
+    avisos = []
+    normal = int(fmt.fonte_max * 2)
+    for r in plano.refeicoes:
+        r.tamanho_fonte = tamanho_fonte(r, fmt)
+        if r.tamanho_fonte != normal:
+            avisos.append(f"'{r.nome}' é longa: fonte reduzida para {r.tamanho_fonte / 2:g} pt "
+                          f"para caber inteira numa página.")
+        if altura_refeicao(r, r.tamanho_fonte) > ALTURA_UTIL:
+            avisos.append(f"'{r.nome}' pode não caber numa única página.")
+    return avisos
+
+
+def montar_tabela(plano: Plano, fmt: Formato | None = None) -> str:
+    global _tam_atual, _fmt
+    _fmt = fmt or Formato()
+    cor = _fmt.cor_cabecalho.lstrip("#").upper() or COR_CABECALHO
+    tam_titulos = int(_fmt.fonte_max * 2)
+    _tam_atual = tam_titulos
     L = LARG_COLUNAS
     sem_borda = ('<w:tcBorders><w:top w:val="nil"/><w:left w:val="nil"/>'
                  '<w:bottom w:val="single" w:sz="4" w:space="0" w:color="auto"/>'
@@ -387,7 +429,7 @@ def montar_tabela(plano: Plano) -> str:
     # Linha 2: REFEIÇÕES / OPÇÃO 1..4  (repetida no topo de cada página)
     titulos = ["REFEIÇÕES"] + [f"OPÇÃO {i}" for i in range(1, NUM_OPCOES + 1)]
     l2 = "".join(_celula(_par(_run(t, True), "center", negrito=True), L[i],
-                         fundo=COR_CABECALHO, centro_vertical=True)
+                         fundo=cor, centro_vertical=True)
                  for i, t in enumerate(titulos))
     linhas = [_linha(l1, 550, cabecalho=True), _linha(l2, 557, cabecalho=True)]
 
@@ -426,9 +468,9 @@ def montar_tabela(plano: Plano) -> str:
             ultima = b == len(extras) - 1 and not tem_obs
             faixa = conteudo = ""
             for n, op, span, larg in bloco:
-                rotulo = _run(f"OPÇÃO {n}", True, TAM_FONTE) if n else ""
+                rotulo = _run(f"OPÇÃO {n}", True, tam_titulos) if n else ""
                 faixa += _celula(_par(rotulo, "center", negrito=True, manter_com_proximo=True),
-                                 larg, span=span, fundo=COR_CABECALHO, centro_vertical=True)
+                                 larg, span=span, fundo=cor, centro_vertical=True)
                 if op is None:  # coluna sem opção
                     conteudo += _celula(_par(_run("-"), "center"), larg, centro_vertical=True)
                     continue
@@ -444,6 +486,7 @@ def montar_tabela(plano: Plano) -> str:
                                                largura_total, span=NUM_OPCOES)
             linhas.append(_linha(obs_row, None, nao_dividir=True))
     _tam_atual = TAM_FONTE
+    _fmt = Formato()
 
     borda = '<w:{0} w:val="single" w:sz="4" w:space="0" w:color="auto"/>'
     bordas = "".join(borda.format(b) for b in
@@ -456,7 +499,7 @@ def montar_tabela(plano: Plano) -> str:
             f"<w:tblGrid>{grid}</w:tblGrid>{''.join(linhas)}</w:tbl>")
 
 
-def gerar_docx(plano: Plano, modelo: Path, destino: Path) -> None:
+def gerar_docx(plano: Plano, modelo: Path, destino: Path, fmt: Formato | None = None) -> None:
     doc = Document(str(modelo))
     body = doc.element.body
     sect = body.find(qn("w:sectPr"))
@@ -471,7 +514,7 @@ def gerar_docx(plano: Plano, modelo: Path, destino: Path) -> None:
             if apagar and el is not sect:
                 body.remove(el)
 
-    tabela = parse_xml(montar_tabela(plano))
+    tabela = parse_xml(montar_tabela(plano, fmt))
     final = parse_xml(f'<w:p {nsdecls("w")}><w:pPr><w:spacing w:after="0"/>'
                       '<w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>')
     sect.addprevious(tabela)
@@ -527,43 +570,87 @@ def nome_arquivo_seguro(texto: str) -> str:
     return re.sub(r'[<>:"/\\|?*]', "-", texto).strip()
 
 
-def processar(pdf: Path, modelo: Path, pasta_saida: Path | None, gerar_pdf: bool) -> Path | None:
-    """Gera os arquivos e devolve a pasta onde foram salvos (ou None em caso de erro)."""
-    print(f"\n>> {pdf.name}")
+def nome_base(plano: Plano, padrao: str = NOME_ARQUIVO_PADRAO) -> str:
+    """Nome do arquivo (sem extensão) a partir do padrão com {paciente} e {data}."""
+    data = plano.data.replace("/", "-")
     try:
-        plano = ler_plano_dietbox(pdf)
-    except Exception as e:
-        print(f"   [ERRO] Falha ao ler o PDF: {e}")
-        return None
+        nome = (padrao or NOME_ARQUIVO_PADRAO).format(paciente=plano.paciente, data=data)
+    except (KeyError, IndexError, ValueError):
+        nome = NOME_ARQUIVO_PADRAO.format(paciente=plano.paciente, data=data)
+    # sem data: remove separadores que ficariam sobrando ("... - .docx")
+    nome = re.sub(r"(\s*[-–_]\s*)+$", "", nome.strip())
+    nome = re.sub(r"^(\s*[-–_]\s*)+", "", nome)
+    return nome_arquivo_seguro(nome) or "Plano Alimentar"
 
-    print(f"   Paciente: {plano.paciente} | Data: {plano.data or '-'}")
-    for r in plano.refeicoes:
-        obs = " + obs" if r.obs_principal else ""
-        print(f"   - {r.titulo}: {len(r.opcoes)} opção(ões){obs}")
-    for a in plano.avisos:
-        print(f"   [AVISO] {a}")
+
+def gerar_arquivos(plano: Plano, modelo: Path, pasta_saida: Path | None = None,
+                   fmt: Formato | None = None, gerar_word: bool = True, gerar_pdf: bool = True,
+                   padrao_nome: str = NOME_ARQUIVO_PADRAO, log=print) -> list[Path]:
+    """Gera o Word e/ou o PDF de um plano (já lido e, se for o caso, editado).
+
+    Devolve a lista de arquivos criados. Se só o PDF for pedido, o Word é criado
+    numa pasta temporária e descartado no final.
+    """
+    fmt = fmt or Formato()
+    plano = copy.deepcopy(plano)  # não altera o plano que está na tela
+    for r in plano.refeicoes:  # descarta opções vazias (ex.: criadas e não preenchidas)
+        r.opcoes = [o for o in r.opcoes if o.itens or o.obs][:MAX_OPCOES]
+    plano.refeicoes = [r for r in plano.refeicoes if r.opcoes]
+    if not plano.refeicoes:
+        raise ValueError("O plano não tem nenhuma refeição com alimentos.")
+    for a in ajustar_fontes(plano, fmt):
+        log(f"   [AVISO] {a}")
 
     saida = (pasta_saida or SAIDA_PADRAO).resolve()
     saida.mkdir(parents=True, exist_ok=True)
-    base = nome_arquivo_seguro(
-        f"Plano Alimentar - {plano.paciente}" + (f" - {plano.data.replace('/', '-')}" if plano.data else ""))
-    docx_path = saida / f"{base}.docx"
-    try:
-        gerar_docx(plano, modelo, docx_path)
-    except PermissionError:
-        print(f"   [ERRO] Não foi possível salvar {docx_path.name}. O arquivo está aberto no Word?")
-        return None
-    print(f"   [OK] Word: {docx_path}")
-
-    if gerar_pdf:
-        pdf_path = saida / f"{base}.pdf"
+    base = nome_base(plano, padrao_nome)
+    criados: list[Path] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        docx_path = (saida if gerar_word else Path(tmp)) / f"{base}.docx"
         try:
-            via = converter_pdf(docx_path, pdf_path)
-            print(f"   [OK] PDF ({via}): {pdf_path}")
-        except Exception as e:
-            print(f"   [ERRO] {e}")
-            return saida  # o Word foi gerado mesmo sem o PDF
-    return saida
+            gerar_docx(plano, modelo, docx_path, fmt)
+        except PermissionError:
+            raise RuntimeError(f"Não foi possível salvar {docx_path.name}. "
+                               "O arquivo está aberto no Word?") from None
+        if gerar_word:
+            criados.append(docx_path)
+            log(f"   [OK] Word: {docx_path}")
+        if gerar_pdf:
+            pdf_path = saida / f"{base}.pdf"
+            try:
+                via = converter_pdf(docx_path, pdf_path)
+                criados.append(pdf_path)
+                log(f"   [OK] PDF ({via}): {pdf_path}")
+            except Exception as e:
+                log(f"   [ERRO] {e}")
+    return criados
+
+
+def processar(pdf: Path, modelo: Path, pasta_saida: Path | None, gerar_pdf: bool,
+              fmt: Formato | None = None, gerar_word: bool = True,
+              padrao_nome: str = NOME_ARQUIVO_PADRAO, log=print) -> Path | None:
+    """Lê o PDF e gera os arquivos; devolve a pasta onde foram salvos (ou None em caso de erro)."""
+    log(f"\n>> {pdf.name}")
+    try:
+        plano = ler_plano_dietbox(pdf)
+    except Exception as e:
+        log(f"   [ERRO] Falha ao ler o PDF: {e}")
+        return None
+
+    log(f"   Paciente: {plano.paciente} | Data: {plano.data or '-'}")
+    for r in plano.refeicoes:
+        obs = " + obs" if r.obs_principal else ""
+        log(f"   - {r.titulo}: {len(r.opcoes)} opção(ões){obs}")
+    for a in plano.avisos:
+        log(f"   [AVISO] {a}")
+
+    try:
+        criados = gerar_arquivos(plano, modelo, pasta_saida, fmt, gerar_word, gerar_pdf,
+                                 padrao_nome, log)
+    except Exception as e:
+        log(f"   [ERRO] {e}")
+        return None
+    return criados[0].parent if criados else None
 
 
 def abrir_pasta(pasta: Path) -> None:
@@ -605,6 +692,7 @@ def main() -> None:
     ap.add_argument("--nao-abrir", action="store_true", help="Não abre a pasta de saída no final")
     args = ap.parse_args()
     print(f"Gerador de Plano Alimentar - versão {VERSAO}")
+    print("Dica: para revisar e editar o plano antes de gerar, use a interface (interface.py).")
 
     entradas = [Path(e) for e in args.entradas] or escolher_arquivos()
     pdfs: list[Path] = []
