@@ -102,6 +102,8 @@ seguem o que foi definido na interface completa.
 - **Cor do cabeçalho** (faixas REFEIÇÕES / OPÇÃO n), com seletor de cores.
 - **Destacar "OU" em negrito** (liga/desliga).
 
+As duas janelas usam a mesma paleta clara, definida em `tema.py`.
+
 ### 3. Saída e arquivos
 - Gerar **Word e PDF**, **somente Word** ou **somente PDF**.
 - **Pasta de saída** e **modelo Word** (em branco = padrão).
